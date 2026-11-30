@@ -5,6 +5,7 @@ from sqlalchemy import select, or_
 from app.db.models.journal import Journal
 from app.db.session import get_db
 from fastapi import Depends
+from datetime import datetime
 
 
 class JournalCRUD:
@@ -17,13 +18,25 @@ class JournalCRUD:
         await self.db.flush()
         return db_object
 
-    async def journal_for_user(self, user_id: uuid.UUID, skip: int = 0, limit: int = 100) -> Sequence[Journal]:
+    async def journal_for_user(self,
+                               user_id: uuid.UUID,
+                               skip: int = 0, 
+                               limit: int = 100,
+                               start: datetime | None = None,
+                               end: datetime | None = None,
+                               ) -> Sequence[Journal]:
         result = await self.db.execute(
             select(Journal)
             .where(or_(Journal.author_id == user_id, Journal.user_id == user_id))
             .offset(skip)
             .limit(limit)
         )
+        query = select(Journal).where(or_(Journal.author_id == user_id, Journal.user_id == user_id))
+        if start is not None:
+            query = query.where(Journal.created_at >= start)
+        if end is not None:
+            query = query.where(Journal.created_at < end)
+        result = await self.db.execute(query.offset(skip).limit(limit))
         return result.scalars().all()
 
     async def update_journal(self, db_object: Journal, obj_in: dict) -> Journal:

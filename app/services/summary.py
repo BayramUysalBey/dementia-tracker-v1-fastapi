@@ -8,6 +8,7 @@ from app.db.crud.note import NoteCRUD
 from app.schemas.note import NoteRead
 from app.db.crud.journal import JournalCRUD
 from app.schemas.journal import JournalRead
+from datetime import datetime
 
 class SummaryService:
     def __init__(
@@ -30,19 +31,19 @@ class SummaryService:
         medications = await self.medication_crud.medication_for_user(user_id=patient_id)
         return [MedicationRead.model_validate(m).model_dump(mode="json") for m in medications]
 
-    async def get_notes(self, patient_id: uuid.UUID) -> list[dict]:
-        notes = await self.note_crud.note_for_user(user_id=patient_id)
+    async def get_notes(self, patient_id: uuid.UUID, start: datetime, end: datetime) -> list[dict]:
+        notes = await self.note_crud.note_for_user(user_id=patient_id, start=start, end=end)
         return [NoteRead.model_validate(n).model_dump(mode="json") for n in notes]
 
-    async def get_journals(self, patient_id: uuid.UUID) -> list[dict]:
-        journals = await self.journal_crud.journal_for_user(user_id=patient_id)
+    async def get_journals(self, patient_id: uuid.UUID, start: datetime, end: datetime) -> list[dict]:
+        journals = await self.journal_crud.journal_for_user(user_id=patient_id, start=start, end=end)
         return [JournalRead.model_validate(j).model_dump(mode="json") for j in journals]
 
-    async def gather_data(self, patient_id: uuid.UUID) -> dict:
+    async def gather_data(self, patient_id: uuid.UUID, start: datetime, end: datetime) -> dict:
         return {
             "habits": await self.get_habits(patient_id),
             "medications": await self.get_medications(patient_id),
-            "notes": await self.get_notes(patient_id),
-            "journals": await self.get_journals(patient_id)
+            "notes": await self.get_notes(patient_id, start=start, end=end),
+            "journals": await self.get_journals(patient_id, start=start, end=end)
             
         }

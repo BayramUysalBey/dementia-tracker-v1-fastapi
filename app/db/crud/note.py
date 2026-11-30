@@ -5,6 +5,7 @@ from sqlalchemy import select, or_
 from app.db.models.note import Note
 from app.db.session import get_db
 from fastapi import Depends
+from datetime import datetime
 
 
 class NoteCRUD:
@@ -17,13 +18,19 @@ class NoteCRUD:
         await self.db.flush()
         return db_object
 
-    async def note_for_user(self, user_id: uuid.UUID, skip: int = 0, limit: int = 100) -> Sequence[Note]:
-        result = await self.db.execute(
-            select(Note)
-            .where(or_(Note.author_id == user_id, Note.user_id == user_id)) # combine these two conditions with SQL OR" function
-            .offset(skip)
-            .limit(limit)
-        )
+    async def note_for_user(self,
+                            user_id: uuid.UUID,
+                            skip: int = 0,
+                            limit: int = 100,
+                            start: datetime | None = None,
+                            end: datetime | None = None,
+                            ) -> Sequence[Note]:
+        query = select(Note).where(or_(Note.author_id == user_id, Note.user_id == user_id))
+        if start is not None:
+            query = query.where(Note.created_at >= start)
+        if end is not None:
+            query = query.where(Note.created_at < end)
+        result = await self.db.execute(query.offset(skip).limit(limit))
         return result.scalars().all()
 
     async def update_note(self, db_object: Note, obj_in: dict) -> Note:
