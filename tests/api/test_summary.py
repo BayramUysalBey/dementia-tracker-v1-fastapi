@@ -120,3 +120,19 @@ async def test_summary_month_filter_excludes_notes_from_other_months(
     read_response = await client.get(f"/api/v1/patients/{patient_id}/summary?month=2000-01", headers=auth_headers)
     assert read_response.status_code == 200, read_response.json()
     assert "0 notes" in read_response.json()["summary"]
+
+@pytest.mark.asyncio
+async def test_summary_response_includes_patient_and_source_data(
+    client: AsyncClient, caregiver_with_patient: dict
+):
+    auth_headers = caregiver_with_patient["auth_headers"]
+    patient_id = caregiver_with_patient["patient_id"]
+
+    response = await client.get(f"/api/v1/patients/{patient_id}/summary?month=2026-12", headers=auth_headers)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["patient"]["first_name"] == "Simple"
+    assert body["patient"]["last_name"] == "User"
+    assert "emergency_contacts" in body
+    assert body["month"] == "2026-12"
+    assert "habits" in body["data"]

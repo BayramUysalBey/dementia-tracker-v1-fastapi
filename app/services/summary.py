@@ -8,7 +8,14 @@ from app.db.crud.note import NoteCRUD
 from app.schemas.note import NoteRead
 from app.db.crud.journal import JournalCRUD
 from app.schemas.journal import JournalRead
+from app.db.crud.users import UserCRUD
+from app.schemas.users import UserRead
+from app.db.crud.emergency_contact import EmergencyContactsCRUD
+from app.schemas.emergency_contact import EmergencyContactRead
 from datetime import datetime
+from fastapi import HTTPException, status
+
+
 
 class SummaryService:
     def __init__(
@@ -16,12 +23,16 @@ class SummaryService:
         habit_crud: HabitCRUD = Depends(HabitCRUD),
         medication_crud: MedicationCRUD = Depends(MedicationCRUD),
         note_crud: NoteCRUD = Depends(NoteCRUD),
-        journal_crud: JournalCRUD = Depends(JournalCRUD)
-    ):
+        journal_crud: JournalCRUD = Depends(JournalCRUD),
+        user_crud: UserCRUD = Depends(UserCRUD),
+        emergency_contact: EmergencyContactsCRUD = Depends(EmergencyContactsCRUD)
+        ):
         self.habit_crud = habit_crud
         self.medication_crud = medication_crud
         self.note_crud = note_crud
         self.journal_crud = journal_crud
+        self.user_crud = user_crud
+        self.emergency_contact = emergency_contact
 
     async def get_habits(self, patient_id: uuid.UUID) -> list[dict]:
         habits = await self.habit_crud.habit_for_user(user_id=patient_id)
@@ -47,3 +58,17 @@ class SummaryService:
             "journals": await self.get_journals(patient_id, start=start, end=end)
             
         }
+
+    async def get_patient(self, patient_id: uuid.UUID) -> dict:
+        patient = await self.user_crud.get_by_id(patient_id)
+        if patient is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Patient user not found")
+        return {
+            "first_name": patient.first_name,
+            "last_name": patient.last_name
+        }
+        
+    
+    async def get_emergency_contacts(self, patient_id: uuid.UUID) -> list[dict]:
+        emergency_contacts = await self.emergency_contact.emergency_contacts_for_user(user_id=patient_id)
+        return [EmergencyContactRead.model_validate(e).model_dump(mode="json") for e in emergency_contacts]

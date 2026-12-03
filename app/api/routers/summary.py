@@ -26,4 +26,12 @@ async def get_patient_summary(
     start, end = month_bounds(month)
     data = await summary_service.gather_data(patient_id, start=start, end=end)
     summary = await summary_client.summarize(data)
-    return {"summary": summary}
+    patient = await summary_service.get_patient(patient_id)
+    emergency_contacts = await summary_service.get_emergency_contacts(patient_id)
+    return {
+            "patient": patient,
+            "emergency_contacts": emergency_contacts,
+            "month": month,
+            "data": data,
+            "summary": summary
+            }
