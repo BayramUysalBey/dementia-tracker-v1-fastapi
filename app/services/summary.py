@@ -74,7 +74,6 @@ class SummaryService:
             "last_name": patient.last_name
         }
         
-    
     async def get_emergency_contacts(self, patient_id: uuid.UUID) -> list[dict]:
         emergency_contacts = await self.emergency_contact.emergency_contacts_for_user(user_id=patient_id)
         return [EmergencyContactRead.model_validate(e).model_dump(mode="json") for e in emergency_contacts]
