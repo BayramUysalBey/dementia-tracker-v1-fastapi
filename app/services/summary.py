@@ -15,6 +15,12 @@ from app.schemas.emergency_contact import EmergencyContactRead
 from datetime import datetime
 from fastapi import HTTPException, status
 
+# Internal identifiers the LLM never needs.
+ID_FIELDS = {"id", "user_id", "author_id"}
+
+def strip_ids(record: dict) -> dict:
+    """Return a copy of the record without internal identifiers."""
+    return {key: value for key, value in record.items() if key not in ID_FIELDS}
 
 
 class SummaryService:
@@ -36,19 +42,19 @@ class SummaryService:
 
     async def get_habits(self, patient_id: uuid.UUID) -> list[dict]:
         habits = await self.habit_crud.habit_for_user(user_id=patient_id)
-        return [HabitRead.model_validate(h).model_dump(mode="json") for h in habits]
+        return [strip_ids(HabitRead.model_validate(h).model_dump(mode="json")) for h in habits]
 
     async def get_medications(self, patient_id: uuid.UUID) -> list[dict]:
         medications = await self.medication_crud.medication_for_user(user_id=patient_id)
-        return [MedicationRead.model_validate(m).model_dump(mode="json") for m in medications]
+        return [strip_ids(MedicationRead.model_validate(m).model_dump(mode="json")) for m in medications]
 
     async def get_notes(self, patient_id: uuid.UUID, start: datetime, end: datetime) -> list[dict]:
         notes = await self.note_crud.note_for_user(user_id=patient_id, start=start, end=end)
-        return [NoteRead.model_validate(n).model_dump(mode="json") for n in notes]
-
+        return [strip_ids(NoteRead.model_validate(n).model_dump(mode="json")) for n in notes]
+    
     async def get_journals(self, patient_id: uuid.UUID, start: datetime, end: datetime) -> list[dict]:
         journals = await self.journal_crud.journal_for_user(user_id=patient_id, start=start, end=end)
-        return [JournalRead.model_validate(j).model_dump(mode="json") for j in journals]
+        return [strip_ids(JournalRead.model_validate(j).model_dump(mode="json")) for j in journals]
 
     async def gather_data(self, patient_id: uuid.UUID, start: datetime, end: datetime) -> dict:
         return {

@@ -1,5 +1,7 @@
 import pytest
 from httpx import AsyncClient
+from app.main import app
+from app.services.summary_client import get_summary_client
 
 
 @pytest.mark.asyncio
@@ -136,3 +138,41 @@ async def test_summary_response_includes_patient_and_source_data(
     assert "emergency_contacts" in body
     assert body["month"] == "2026-12"
     assert "habits" in body["data"]
+
+
+
+
+class SpySummaryClient:
+    """A fake LLM client that remembers what it was given."""
+    def __init__(self):
+        self.received: dict | None = None
+
+    async def summarize(self, data: dict) -> str:
+        self.received = data          # remember exactly what "the LLM" saw
+        return "spy summary"
+
+
+@pytest.mark.asyncio
+async def test_llm_never_receives_patient_names(
+    client: AsyncClient, caregiver_with_patient: dict, habit_mock_data: dict
+):
+    auth_headers = caregiver_with_patient["auth_headers"]
+    patient_id = caregiver_with_patient["patient_id"]
+
+    # Give the patient some data, so the LLM receives something real
+    habit_data = {**habit_mock_data, "user_id": patient_id}
+    habit_response = await client.post("/api/v1/habit", json=habit_data, headers=auth_headers)
+    assert habit_response.status_code == 201
+
+    spy = SpySummaryClient()
+    app.dependency_overrides[get_summary_client] = lambda: spy
+    try:
+        response = await client.get(f"/api/v1/patients/{patient_id}/summary", headers=auth_headers)
+        assert response.status_code == 200, response.text
+        assert spy.received is not None
+        assert "Simple" not in str(spy.received)
+        assert patient_id not in str(spy.received)
+        body = response.json()
+        assert body["patient"]["first_name"] == "Simple"
+    finally:
+        app.dependency_overrides.pop(get_summary_client, None)
