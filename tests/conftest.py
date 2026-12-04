@@ -212,3 +212,9 @@ def override_upload_dir():
         settings.MEDIA_UPLOAD_DIR = temp_dir
         yield
         settings.MEDIA_UPLOAD_DIR = original_dir
+
+
+@pytest.fixture(autouse=True)
+def no_real_llm(monkeypatch):
+    """Tests never call the real LLM: hide the API key so the fake client is used."""
+    monkeypatch.setattr(settings, "ANTHROPIC_API_KEY", None)
