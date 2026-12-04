@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     WEB_URL_HABIT: str = "" 
     MEDIA_UPLOAD_DIR: str = "static/uploads/media"
     MEDIA_MAX_UPLOAD_BYTES: int = 50 * 1024 * 1024  # 50 MB
+    ANTHROPIC_API_KEY: str | None = None
+    ANTHROPIC_MODEL: str = "claude-haiku-5-5"
 
     @field_validator("SECRET_KEY")
     @classmethod
