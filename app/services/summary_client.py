@@ -3,6 +3,7 @@ import json
 from typing import Protocol
 from anthropic import AsyncAnthropic
 from app.core.settings import settings
+from anthropic.types import TextBlock
 
 SYSTEM_PROMPT = (
     "You summarise one month of dementia-care records for the patient's doctor. "
@@ -42,7 +43,8 @@ class RealSummaryClient:
             # ensure_ascii=False keeps Turkish letters (ç, ş, ğ) readable
             messages=[{"role": "user", "content": json.dumps(data, ensure_ascii=False)}],
         )
-        return message.content[0].text
+        texts = [block.text for block in message.content if isinstance(block, TextBlock)]
+        return "".join(texts)
 
 
 def get_summary_client() -> SummaryClient:
