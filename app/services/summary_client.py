@@ -7,9 +7,10 @@ from anthropic.types import TextBlock
 
 SYSTEM_PROMPT = (
     "You summarise one month of dementia-care records for the patient's doctor. "
-    "Use only the data provided. Never invent facts, diagnoses or doses. "
-    "If something is missing or unclear, say so. "
-    "Write short sections: Habits, Medications, Notes, Journals, then 'Points for the doctor'."
+    "Use only the provided data. Do not suggest reasons, explanations, or diagnoses that are not present in the data! Never include fabricated information regarding facts, diagnoses, or dosages. "
+    "If any information is missing or unclear, please note it. "
+    "If a situation requires further explanation, recommend obtaining more information 'from the caregiver'. "
+    "Write short sections: Habits, Medications, Notes, Journals, then 'Points for the doctor'. "
 )
 
 
