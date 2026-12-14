@@ -3,10 +3,11 @@ from fastapi import APIRouter, Depends
 from app.api.deps import get_current_user
 from app.db.models.users import User
 from app.services.care_assignment import CareAssignmentService
-from app.services.summary_client import SummaryClient, get_summary_client
+from app.services.summary_client import SummaryClient, get_summary_client, SummaryUnavailable
 from app.services.summary import SummaryService
 from datetime import datetime
 from app.core.months import month_bounds, CLINIC_TZ
+
 
 router = APIRouter()
 
@@ -25,7 +26,13 @@ async def get_patient_summary(
         month = datetime.now(CLINIC_TZ).strftime("%Y-%m")
     start, end = month_bounds(month)
     data = await summary_service.gather_data(patient_id, start=start, end=end)
-    summary = await summary_client.summarize(data)
+    
+    try:
+        summary = await summary_client.summarize(data)
+        summary_error = None
+    except SummaryUnavailable:
+        summary = None
+        summary_error = "Summary could not be generated."
     patient = await summary_service.get_patient(patient_id)
     emergency_contacts = await summary_service.get_emergency_contacts(patient_id)
     return {
@@ -33,5 +40,6 @@ async def get_patient_summary(
             "emergency_contacts": emergency_contacts,
             "month": month,
             "data": data,
-            "summary": summary
+            "summary": summary,
+            "summary_error": summary_error
             }

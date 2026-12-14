@@ -5,6 +5,9 @@ from anthropic import AsyncAnthropic
 from app.core.settings import settings
 from anthropic.types import TextBlock
 
+class SummaryUnavailable(Exception):
+    """Raised when the summary could not be generated, for any reason."""
+
 SYSTEM_PROMPT = (
     "You summarise one month of dementia-care records for the patient's doctor. "
     "Use only the provided data. Do not suggest reasons, explanations, or diagnoses that are not present in the data! Never include fabricated information regarding facts, diagnoses, or dosages. "
