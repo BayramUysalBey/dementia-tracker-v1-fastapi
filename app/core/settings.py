@@ -1,13 +1,13 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import field_validator
+from pydantic import field_validator, Field
 
 class Settings(BaseSettings):
     DEBUG: bool = False
     VERSION: str = "1.4.1"
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
-    DATABASE_URL: str = ""
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True)
+    DATABASE_URL: str
     TEST_DB_NAME: str = ""
-    SECRET_KEY: str = ""
+    SECRET_KEY: str = Field(min_length=32)
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     SENTRY_DSN: str | None = None
@@ -55,4 +55,4 @@ class Settings(BaseSettings):
             v = v.replace("?channel_binding=require", "")
         return v
     
-settings = Settings()
+settings = Settings()  # type: ignore[call-arg]
