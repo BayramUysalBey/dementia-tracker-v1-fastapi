@@ -7,7 +7,9 @@ from app.services.summary_client import SummaryClient, get_summary_client, Summa
 from app.services.summary import SummaryService
 from datetime import datetime
 from app.core.months import month_bounds, CLINIC_TZ
+import logging
 
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -31,6 +33,7 @@ async def get_patient_summary(
         summary = await summary_client.summarize(data)
         summary_error = None
     except SummaryUnavailable:
+        logger.exception("Summary could not be generated")
         summary = None
         summary_error = "Summary could not be generated."
     patient = await summary_service.get_patient(patient_id)

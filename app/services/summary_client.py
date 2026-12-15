@@ -4,6 +4,8 @@ from typing import Protocol
 from anthropic import AsyncAnthropic
 from app.core.settings import settings
 from anthropic.types import TextBlock
+from anthropic import AsyncAnthropic, APIError
+
 
 class SummaryUnavailable(Exception):
     """Raised when the summary could not be generated, for any reason."""
@@ -40,13 +42,16 @@ class RealSummaryClient:
         self.model = model
 
     async def summarize(self, data: dict) -> str:
-        message = await self.client.messages.create(
-            model=self.model,
-            max_tokens=1024,  # caps the answer's length, and so the cost per call
-            system=SYSTEM_PROMPT,
-            # ensure_ascii=False keeps Turkish letters (ç, ş, ğ) readable
-            messages=[{"role": "user", "content": json.dumps(data, ensure_ascii=False)}],
-        )
+        try:
+            message = await self.client.messages.create(
+                model=self.model,
+                max_tokens=1024,  # caps the answer's length, and so the cost per call
+                system=SYSTEM_PROMPT,
+                # ensure_ascii=False keeps Turkish letters (ç, ş, ğ) readable
+                messages=[{"role": "user", "content": json.dumps(data, ensure_ascii=False)}],
+            )
+        except APIError as e:
+            raise SummaryUnavailable("Claude API call failed") from e
         texts = [block.text for block in message.content if isinstance(block, TextBlock)]
         return "".join(texts)
 
