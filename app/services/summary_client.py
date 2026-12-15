@@ -1,10 +1,9 @@
 # Protocol: any class with an async summarize() counts as a SummaryClient.
 import json
 from typing import Protocol
-from anthropic import AsyncAnthropic
+from anthropic import AsyncAnthropic, APIError
 from app.core.settings import settings
 from anthropic.types import TextBlock
-from anthropic import AsyncAnthropic, APIError
 
 
 class SummaryUnavailable(Exception):
@@ -45,7 +44,7 @@ class RealSummaryClient:
         try:
             message = await self.client.messages.create(
                 model=self.model,
-                max_tokens=1024,  # caps the answer's length, and so the cost per call
+                max_tokens=1024,  # caps the answer's length, and so the output cost.
                 system=SYSTEM_PROMPT,
                 # ensure_ascii=False keeps Turkish letters (ç, ş, ğ) readable
                 messages=[{"role": "user", "content": json.dumps(data, ensure_ascii=False)}],
