@@ -4,6 +4,7 @@ from typing import Protocol
 from anthropic import AsyncAnthropic, APIError
 from app.core.settings import settings
 from anthropic.types import TextBlock
+from functools import lru_cache
 
 
 class SummaryUnavailable(Exception):
@@ -37,7 +38,15 @@ class RealSummaryClient:
     """Calls the Claude API. Used only when ANTHROPIC_API_KEY is set."""
 
     def __init__(self, api_key: str, model: str):
-        self.client = AsyncAnthropic(api_key=api_key)
+        self.client = AsyncAnthropic(
+            api_key=api_key,
+            # A normal summary takes ~3 s; 6 s gives slow-but-healthy calls room,
+            # while a stuck call fails instead of making the caregiver wait.
+            timeout=6,
+            # One retry rescues quick failures (429, 5xx) at little cost.
+            # Worst case: 6 s x 2 attempts = 12 s (SDK default was up to 30 min).
+            max_retries=1,
+        )
         self.model = model
 
     async def summarize(self, data: dict) -> str:
@@ -55,9 +64,19 @@ class RealSummaryClient:
         return "".join(texts)
 
 
+@lru_cache
+def _build_real_client(api_key: str, model: str) -> RealSummaryClient:
+    """Built once per key and model, then reused by every request.
+
+    Reusing one client keeps its HTTP connections open, instead of a new
+    connection (and TLS handshake) per request. A new key, e.g. after
+    rotation, is a new argument, so a fresh client is built automatically.
+    """
+    return RealSummaryClient(api_key=api_key, model=model)
+
+
 def get_summary_client() -> SummaryClient:
     """FastAPI dependency: the real client when a key is configured, otherwise the fake one."""
     if settings.ANTHROPIC_API_KEY:
-        return RealSummaryClient(api_key=settings.ANTHROPIC_API_KEY, model=settings.ANTHROPIC_MODEL)
+        return _build_real_client(api_key=settings.ANTHROPIC_API_KEY, model=settings.ANTHROPIC_MODEL)
     return FakeSummaryClient()
-
