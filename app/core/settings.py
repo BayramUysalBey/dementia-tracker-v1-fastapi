@@ -3,7 +3,7 @@ from pydantic import field_validator, Field
 
 class Settings(BaseSettings):
     DEBUG: bool = False
-    VERSION: str = "1.4.1"
+    VERSION: str = "1.4.2"
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True)
     DATABASE_URL: str
     TEST_DB_NAME: str = ""

@@ -184,6 +184,34 @@ async def test_llm_never_receives_patient_names(
 
 
 @pytest.mark.asyncio
+async def test_llm_receives_the_month(
+    client: AsyncClient, caregiver_with_patient: dict, habit_mock_data: dict
+):
+    auth_headers = caregiver_with_patient["auth_headers"]
+    patient_id = caregiver_with_patient["patient_id"]
+
+    # Give the patient some data, so the LLM receives something real
+    habit_data = {**habit_mock_data, "user_id": patient_id}
+    habit_response = await client.post("/api/v1/habit", json=habit_data, headers=auth_headers)
+    assert habit_response.status_code == 201
+
+    spy = SpySummaryClient()
+    app.dependency_overrides[get_summary_client] = lambda:spy
+
+    try:
+        response = await client.get(f"/api/v1/patients/{patient_id}/summary", headers=auth_headers)
+        assert response.status_code == 200, response.text
+        assert spy.received is not None
+        assert spy.received["month"] == "2026-12"
+        assert "Simple" not in str(spy.received)
+        assert patient_id not in str(spy.received)
+        body = response.json()
+        assert body["patient"]["first_name"] == "Simple"
+    finally:
+        app.dependency_overrides.pop(get_summary_client, None)
+
+
+@pytest.mark.asyncio
 async def test_summary_failure_still_returns_data(
     client: AsyncClient, caregiver_with_patient: dict, habit_mock_data: dict
 ):

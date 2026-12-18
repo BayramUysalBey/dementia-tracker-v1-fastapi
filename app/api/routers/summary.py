@@ -30,7 +30,7 @@ async def get_patient_summary(
     data = await summary_service.gather_data(patient_id, start=start, end=end)
     
     try:
-        summary = await summary_client.summarize(data)
+        summary = await summary_client.summarize({"month": month, **data})
         summary_error = None
     except SummaryUnavailable:
         logger.exception("Summary could not be generated")
