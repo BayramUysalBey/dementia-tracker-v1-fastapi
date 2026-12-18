@@ -61,6 +61,8 @@ class RealSummaryClient:
         except APIError as e:
             raise SummaryUnavailable("Claude API call failed") from e
         texts = [block.text for block in message.content if isinstance(block, TextBlock)]
+        if not texts:
+            raise SummaryUnavailable("Claude returned no text")
         return "".join(texts)
 
 
