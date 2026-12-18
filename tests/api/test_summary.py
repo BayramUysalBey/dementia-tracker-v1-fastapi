@@ -199,7 +199,7 @@ async def test_llm_receives_the_month(
     app.dependency_overrides[get_summary_client] = lambda:spy
 
     try:
-        response = await client.get(f"/api/v1/patients/{patient_id}/summary", headers=auth_headers)
+        response = await client.get(f"/api/v1/patients/{patient_id}/summary?month=2026-12", headers=auth_headers)
         assert response.status_code == 200, response.text
         assert spy.received is not None
         assert spy.received["month"] == "2026-12"
