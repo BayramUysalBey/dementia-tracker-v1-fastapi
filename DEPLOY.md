@@ -21,6 +21,8 @@ FastAPI Cloud does not read your local `.env` file. Configure these variables in
 | `WEB_URL_TOKEN` | Absolute URL the NiceGUI frontend posts to for login (`<DOMAIN>/api/v1/auth/token`). **If unset it defaults to `""` and the login form fails silently with no error in the logs.** |
 | `WEB_URL_CREATE` | Absolute URL for user registration (`<DOMAIN>/api/v1/users/create`). Same silent-failure mode if unset. |
 | `WEB_URL_HABIT` | Absolute URL for the habit list endpoint (`<DOMAIN>/api/v1/habit`). Same silent-failure mode if unset. |
+| `ANTHROPIC_API_KEY` | The **production** key (`dementia-tracker-prod`), separate from the local one. **If unset, the app silently falls back to `FakeSummaryClient`** and every summary reads "Fake summary: …" with no error in the logs. |
+| `ANTHROPIC_MODEL` | Optional. Defaults to `claude-haiku-5-5`. |
 
 Not set in production: `TEST_DB_NAME` (local test runs only), `SENTRY_DSN`
 (optional), `MEDIA_UPLOAD_DIR` (defaults to `static/uploads/media`).
@@ -83,7 +85,7 @@ production, it will run there.
 3. Point `DATABASE_URL` at production and run `alembic current`, then `alembic upgrade head`.
 4. `Remove-Item Env:\DATABASE_URL`.
 5. `fastapi deploy`.
-6. Run the verification checklist in section 5.
+6. Run the verification checklist in section 7.
 
 The database must be migrated **before** the code ships. This order is safe because old code ignores new columns; the reverse order means new code queries columns that do not exist.
 
@@ -118,14 +120,15 @@ pytest
 4. Register a **duplicate** email — must return **400**, not 500. Run this as the *first* request after deploying: the connection pool is cold, which is the exact condition under which this previously returned 500.
 5. Log in — confirms `SECRET_KEY` and JWT generation.
 6. Check the logs contain no SQL statements (confirms `DEBUG` is off).
+7. Call `GET /api/v1/patients/{id}/summary` as an assigned caregiver — the `summary` must be real text (not "Fake summary: …") and `summary_error` must be `null`.
 
 ## 8. Known Issues and Gotchas
 
-## 8.1 Neon Idle Compute and Connection Pooling
+### 8.1 Neon Idle Compute and Connection Pooling
 
 **Neon suspends idle compute**, which closes pooled connections. The engine is configured with `pool_pre_ping=True` and `pool_recycle=300` in `app/db/session.py` to detect and replace stale connections. Without these, the first request after an idle period fails with `InterfaceError: connection is closed`.
 
-## 8.2 Alembic and PostgreSQL Native Enums
+### 8.2 Alembic and PostgreSQL Native Enums
 
 `alembic revision --autogenerate` does **not** fully handle enum changes. Every generated migration involving an enum must be corrected by hand:
 
@@ -134,7 +137,7 @@ pytest
 * PostgreSQL refuses to cast a column that has a default. `DROP DEFAULT` before the cast, `SET DEFAULT 'value'::enum_name` after.
 * Existing rows may hold values outside the new enum. `UPDATE` them to a valid value before the cast, or the migration fails mid-transaction.
 
-## 8.3 SQLAlchemy Persists Enum NAMES, Not Values
+### 8.3 SQLAlchemy Persists Enum NAMES, Not Values
 
 By default SQLAlchemy writes the Python member name (`ACTIVE`), not its value (`active`). Against a PostgreSQL enum defined with lowercase labels this raises `invalid input value for enum`. Every `SAEnum` column in this project must pass:
 
@@ -145,6 +148,20 @@ SAEnum(MyEnum, name="my_enum",
 
 Omitting this broke 23 tests at once during the `user_role` conversion.
 
-**Large files in the deploy package.** `fastapi deploy` warns about files over
+### 8.4 Large Files in the Deploy Package
+
+`fastapi deploy` warns about files over
 10 MB. `tests/mock_media.jpg` triggers this. Test fixtures are uploaded with
 the project on every deploy — keep them small.
+
+## 9. Rotating the Anthropic API Key
+
+Production keys expire after 90 days; Anthropic emails a warning 7 days before.
+
+1. Create the new key in the Claude Console.
+2. Replace `ANTHROPIC_API_KEY` in the FastAPI Cloud dashboard.
+3. Redeploy or restart. Settings are read once at startup, so the new key is not used until then.
+4. Verify one real summary (section 7, step 7).
+5. Only then revoke the old key.
+
+New key first, old key last, so there is never a moment without a working key.

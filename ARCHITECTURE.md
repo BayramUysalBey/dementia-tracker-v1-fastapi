@@ -60,3 +60,21 @@ This document outlines the core architectural patterns, technical decisions, and
 
 - *Pros:* Tests exercise real constraints, real enums and real migrations — the same schema production runs.
 - *Cons:* API tests share one database for the whole session and avoid collisions by using unique identifiers. Only CRUD tests run inside a rolled-back transaction. Moving every test to per-test transactions is the planned improvement.
+
+## 7. LLM Integration: Provider Behind an Interface
+
+**Decision:** The monthly summary talks to the LLM through a `SummaryClient` Protocol, with a `FakeSummaryClient` for tests and a `RealSummaryClient` for Anthropic's Claude API. The real client translates provider errors (`anthropic.APIError`) into the app's own `SummaryUnavailable` exception. On failure, the endpoint still returns the source records with `"summary": null` and a `summary_error` note, and logs the full error chain. Only clinical content and the month are sent to the LLM; names and internal ids are not.
+
+**Trade-offs:**
+
+- *Pros:* Swapping providers (e.g. a self-hosted medical model) means writing one new class; the router never imports a provider. Tests never call the paid API. A provider outage degrades the feature instead of hiding the patient's records behind a 500.
+- *Cons:* Grounding relies on the system prompt, which reduces but cannot guarantee invented content; the source data is returned alongside so the doctor can verify. Free-text notes may still contain names a caregiver typed.
+
+## 8. On-Demand Summary vs. Scheduled Job
+
+**Decision:** The summary is generated synchronously inside the request (6 s timeout, 1 retry), not by a scheduled monthly job that emails the doctor.
+
+**Trade-offs:**
+
+- *Pros:* No scheduler, no email provider, no extra place where health data is stored. A scheduler inside the web app would run once per instance (duplicate emails) and would not fire if the platform scales to zero.
+- *Cons:* The caregiver waits for the LLM, up to about 12 s in the worst case. Doctors cannot receive summaries automatically; that needs doctor access rules first and is planned for v2.
